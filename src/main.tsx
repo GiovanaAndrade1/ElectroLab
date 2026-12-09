@@ -2,7 +2,9 @@ import React,{useState,useRef,useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 import {particle,presets,field,force,step,energy,k,Particle} from './physics';
 import './style.css';
-const CANVAS_WIDTH=640,CANVAS_HEIGHT=470,formatScientific=(n:number)=>n.toExponential(3);
+import { MathPanel } from './MathPanel';
+import { CANVAS_WIDTH, CANVAS_HEIGHT, drawScene } from './canvas';
+const formatScientific = (value: number) => value.toExponential(3);
 function App() {
   // Estados da interface e da simulação.
 const [name,setExperiment]=useState('Dipolo');
@@ -33,50 +35,12 @@ if(candidate.some((p,j)=>p.x<.18||p.x>6.22||p.y<.18||p.y>4.52||candidate.some((q
 setStatus('Limite de proximidade ou área atingido');break}next=candidate}return next.map(p=>({...p,trail:[...p.trail.slice(-199),[p.x,p.y]]}))});
 setTime(t=>t+dt);
 id=requestAnimationFrame(frame)}id=requestAnimationFrame(frame);return()=>cancelAnimationFrame(id)},[running,speed]);
-// Renderização do cenário no Canvas.
-useEffect(()=>{const ctx=canvas.current?.getContext('2d');
-if(!ctx)return;
-ctx.fillStyle='#080f1c';
-ctx.fillRect(0,0,CANVAS_WIDTH,CANVAS_HEIGHT);
-function arrow(x:number,y:number,dx:number,dy:number,len:number,color:string){if(Math.hypot(dx,dy)<1e-12)return;
-ctx!.save();
-ctx!.translate(x,y);
-ctx!.rotate(Math.atan2(dy,dx));
-ctx!.strokeStyle=color;
-ctx!.beginPath();
-ctx!.moveTo(0,0);
-ctx!.lineTo(len,0);
-ctx!.lineTo(len-5,-3);
-ctx!.moveTo(len,0);
-ctx!.lineTo(len-5,3);
-ctx!.stroke();
-ctx!.restore()}
-if(flags.potencial)for(let x=0;x<CANVAS_WIDTH;x+=10)for(let y=0;y<CANVAS_HEIGHT;y+=10){const v=field(particles,x/100,y/100).v,a=Math.min(.7,Math.log1p(Math.abs(v)/1000)/7);
-ctx.fillStyle=v>0?'rgba(239,68,68,'+a+')':'rgba(59,130,246,'+a+')';
-ctx.fillRect(x,y,10,10)}
-ctx.strokeStyle='#26364a';
-ctx.beginPath();for(let x=0;x<CANVAS_WIDTH;x+=25){ctx.moveTo(x,0);
-ctx.lineTo(x,CANVAS_HEIGHT)}for(let y=0;y<CANVAS_HEIGHT;y+=25){ctx.moveTo(0,y);
-ctx.lineTo(CANVAS_WIDTH,y)}ctx.stroke();
-if(flags.campo)for(let x=15;x<CANVAS_WIDTH;x+=28)for(let y=15;y<CANVAS_HEIGHT;y+=28){if(particles.some(p=>Math.hypot(p.x-x/100,p.y-y/100)<.25))continue;
-const f=field(particles,x/100,y/100);arrow(x,y,f.ex,f.ey,14,'#507b99')}
-particles.forEach((p,i)=>{const x=p.x*100,y=p.y*100,color=p.q>0?'#ef4444':p.q<0?'#3b82f6':'#64748b';
-if(flags.trajetória){ctx.strokeStyle=color;
-ctx.beginPath();p.trail.forEach(([a,b],j)=>j?ctx.lineTo(a*100,b*100):ctx.moveTo(a*100,b*100));
-ctx.stroke()}ctx.fillStyle=color;
-ctx.beginPath();
-ctx.arc(x,y,17,0,Math.PI*2);
-ctx.fill();
-if(i===selectedIndex){ctx.strokeStyle='white';
-ctx.stroke()}ctx.fillStyle='white';
-ctx.textAlign='center';
-ctx.font='bold 20px sans-serif';
-ctx.fillText(p.q>0?'+':p.q<0?'−':'0',x,y+7);
-ctx.font='12px sans-serif';
-ctx.fillText('Q'+(i+1)+' · '+(p.q*1e6).toFixed(1)+' μC',x,y+33);
-const f=force(particles,i);
-if(flags.força)arrow(x,y,f.x,f.y,Math.min(90,24+10*Math.log1p(Math.hypot(f.x,f.y)*1000)),'#fbbf24');
-if(flags.velocidade)arrow(x,y,p.vx,p.vy,Math.min(90,20+25*Math.hypot(p.vx,p.vy)),'#c4b5fd')})},[particles,flags,selectedIndex]);
+// Atualiza a visualização quando o estado muda.
+useEffect(() => {
+  const context = canvas.current?.getContext('2d');
+  if (context) drawScene(context, particles, flags, selectedIndex);
+}, [particles, flags, selectedIndex]);
+
 // Converte coordenadas do ponteiro em metros.
 function pointerPosition(e:React.PointerEvent<HTMLCanvasElement>){const b=e.currentTarget.getBoundingClientRect();
 return {x:(e.clientX-b.left)/b.width*6.4,y:(e.clientY-b.top)/b.height*4.7}}
@@ -133,18 +97,7 @@ setParticles(old=>old.map((p,j)=>j===i?{...p,x,y,vx:0,vy:0,trail:[]}:p))}} onPoi
 </div>)}</div>
 </main>
 </div>
-<section>
-<h2>Resolução matemática</h2>{p&&<>
-<p>Q{selectedIndex+1}: q = {formatScientific(p.q)} C; m = {p.m} kg</p>{particles.map((b,j)=>{if(j===selectedIndex)return null;
-const d=Math.hypot(p.x-b.x,p.y-b.y);
-return <article key={j}>
-<h3>Interação com Q{j+1}</h3>
-<p>Distância: r = √(({(p.x-b.x).toFixed(3)})² + ({(p.y-b.y).toFixed(3)})²) = {d.toFixed(3)} m</p>
-<p>F = k |q₁q₂| / r²</p>
-<p>F = (8,99 × 10⁹) × |{formatScientific(p.q)} × {formatScientific(b.q)}| / {d.toFixed(3)}²</p>
-<strong>F = {formatScientific(k*Math.abs(p.q*b.q)/Math.max(.04,d)**2)} N</strong>
-<p>{p.q*b.q<0?'Atração':p.q*b.q>0?'Repulsão':'Interação nula'}</p>
-</article>})}<article>
-<h3>Segunda Lei de Newton</h3>{p.fixed?<p>Partícula fixa: aceleração nula.</p>:<p>a = setFlags/m = {formatScientific(forceMagnitude)} / {p.m} = {formatScientific(forceMagnitude/p.m)} m/s²</p>}</article></>}</section>
+<MathPanel particles={particles} selectedIndex={selectedIndex} forceMagnitude={forceMagnitude} />
+
 <footer>Modelo idealizado de cargas pontuais no vácuo.</footer></>}
 createRoot(document.getElementById('root')!).render(<App/>);
