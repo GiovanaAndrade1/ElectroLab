@@ -1,0 +1,3 @@
+import {expect,test} from 'vitest';import {particle,force,step,energy} from './physics';
+test('Coulomb e ação e reação',()=>{const p=[particle(0,0,3e-6),particle(2,0,-3e-6)];expect(force(p,0).x).toBeCloseTo(.0202275,8);expect(force(p,1).x).toBeCloseTo(-.0202275,8);expect(step(p,.001)[0].vx).toBeGreaterThan(0);expect(energy(p).u).toBeLessThan(0)});
+test('repulsão e carga fixa',()=>{const p=[particle(0,0,3e-6,true),particle(2,0,3e-6)];expect(force(p,1).x).toBeGreaterThan(0);expect(step(p,.001)[0].x).toBe(0)});
